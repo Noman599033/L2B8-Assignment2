@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import { pool } from "../../config/db";
 import config from "../../config/env";
 import { AppError } from "../../middleware/error.middleware";
-import type { ISignupPayload } from "./auth.interface";
+import type { ILoginPayload, ISignupPayload } from "./auth.interface";
 
 const signupUser = async (payload: ISignupPayload) => {
   const { name, email, password, role = "attendee" } = payload;
@@ -37,6 +37,47 @@ const signupUser = async (payload: ISignupPayload) => {
   return result.rows[0];
 };
 
+const loginUser = async (payload: ILoginPayload) => {
+  const { email, password } = payload;
+
+  if (!email || !password) {
+    throw new AppError(400, "Email and password are required");
+  }
+
+  const result = await pool.query(
+    "SELECT id, name, email, password, role FROM users WHERE email = $1",
+    [email],
+  );
+
+  if (!result.rowCount || result.rowCount === 0) {
+    throw new AppError(401, "Invalid email or password");
+  }
+
+  const user = result.rows[0];
+
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) {
+    throw new AppError(401, "Invalid email or password");
+  }
+
+  const token = jwt.sign(
+    { id: user.id, role: user.role },
+    config.jwt_secret,
+    { expiresIn: config.jwt_expires_in as any },
+  );
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    },
+  };
+};
+
 export const authService = {
-  signupUser
+  signupUser,
+  loginUser,
 };
