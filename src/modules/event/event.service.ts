@@ -1,6 +1,6 @@
 import { pool } from "../../config/db";
 import { AppError } from "../../middleware/error.middleware";
-import type { ICreateEventPayload } from "./event.interface";
+import type { ICreateEventPayload, IUpdateEventPayload } from "./event.interface";
 
 const createEventIntoDB = async (
   payload: ICreateEventPayload,
@@ -81,7 +81,6 @@ const getSingleEventFromDB = async (id: string) => {
     throw new AppError(400, "Invalid event ID");
   }
 
-  // Standard SQL JOIN query
   const result = await pool.query(
     `SELECT 
        e.id,
@@ -131,9 +130,102 @@ const getSingleEventFromDB = async (id: string) => {
   };
 };
 
+const updateEventInDB = async (
+  id: string,
+  payload: IUpdateEventPayload,
+  userId: number,
+) => {
+  if (isNaN(Number(id))) {
+    throw new AppError(400, "Invalid event ID");
+  }
+
+  const existingEventRes = await pool.query(
+    "SELECT * FROM events WHERE id = $1",
+    [id],
+  );
+  if (!existingEventRes.rowCount) {
+    throw new AppError(404, "Event not found");
+  }
+
+  const existingEvent = existingEventRes.rows[0];
+
+  if (existingEvent.organizer_id !== userId) {
+    throw new AppError(403, "You are not authorized to update this event");
+  }
+
+  
+  const { title, description, category, date, location, total_seats, price } = payload;
+  if (
+    title === undefined &&
+    description === undefined &&
+    category === undefined &&
+    date === undefined &&
+    location === undefined &&
+    total_seats === undefined &&
+    price === undefined
+  ) {
+    throw new AppError(400, "At least one field is required for update");
+  }
+
+  let newAvailableSeats: number | null = null;
+  if (total_seats !== undefined) {
+    const newTotal = Number(total_seats);
+    if (newTotal <= 0) {
+      throw new AppError(400, "total_seats must be greater than 0");
+    }
+
+    const soldRes = await pool.query(
+      `SELECT COALESCE(SUM(tickets_booked), 0)::int AS sold
+       FROM bookings WHERE event_id = $1 AND status = 'confirmed'`,
+      [id],
+    );
+    const sold = soldRes.rows[0].sold;
+
+    if (newTotal < sold) {
+      throw new AppError(
+        400,
+        "Cannot reduce total seats below already booked tickets",
+      );
+    }
+
+    newAvailableSeats = newTotal - sold;
+  }
+
+  const result = await pool.query(
+    `UPDATE events
+     SET
+       title = COALESCE($1, title),
+       description = COALESCE($2, description),
+       category = COALESCE($3, category),
+       date = COALESCE($4, date),
+       location = COALESCE($5, location),
+       total_seats = COALESCE($6, total_seats),
+       available_seats = COALESCE($7, available_seats),
+       price = COALESCE($8, price),
+       updated_at = NOW()
+     WHERE id = $9
+     RETURNING *`,
+    [
+      title ?? null,
+      description ?? null,
+      category ?? null,
+      date ?? null,
+      location ?? null,
+      total_seats ?? null,
+      newAvailableSeats,
+      price ?? null,
+      id,
+    ],
+  );
+
+  return result.rows[0];
+};
+
+
 
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
-  getSingleEventFromDB
+  getSingleEventFromDB,
+  updateEventInDB
 };
