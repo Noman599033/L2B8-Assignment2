@@ -6,6 +6,11 @@ import { AppError } from "../../middleware/error.middleware";
 import type { ILoginPayload, ISignupPayload } from "./auth.interface";
 
 const signupUser = async (payload: ISignupPayload) => {
+  
+  if (!payload || typeof payload !== "object") {
+    throw new AppError(400, "Name, email, and password are required");
+  }
+
   const { name, email, password, role = "attendee" } = payload;
 
   if (!name || !email || !password) {
@@ -38,6 +43,11 @@ const signupUser = async (payload: ISignupPayload) => {
 };
 
 const loginUser = async (payload: ILoginPayload) => {
+
+  if (!payload || typeof payload !== "object") {
+    throw new AppError(400, "Email and password are required");
+  }
+
   const { email, password } = payload;
 
   if (!email || !password) {
