@@ -6,18 +6,23 @@ const createBookingInDB = async (
   payload: ICreateBookingPayload,
   attendeeId: number,
 ) => {
+
+  if (!payload || typeof payload !== "object") {
+    throw new AppError(400, "event id and tickets booked are required");
+  }
+
   const { event_id, tickets_booked } = payload;
 
   if (!event_id || tickets_booked === undefined) {
-    throw new AppError(400, "event_id and tickets_booked are required");
+    throw new AppError(400, "event id and tickets booked are required");
   }
 
   if (isNaN(Number(event_id))) {
-    throw new AppError(400, "Invalid event_id");
+    throw new AppError(400, "Invalid event id");
   }
 
   if (!Number.isInteger(Number(tickets_booked)) || Number(tickets_booked) < 1) {
-    throw new AppError(400, "tickets_booked must be at least 1");
+    throw new AppError(400, "tickets booked must be at least 1");
   }
 
   const eventRes = await pool.query(`SELECT * FROM events WHERE id = $1`, [event_id]);
