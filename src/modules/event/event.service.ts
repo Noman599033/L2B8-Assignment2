@@ -6,6 +6,11 @@ const createEventIntoDB = async (
   payload: ICreateEventPayload,
   organizerId: number,
 ) => {
+
+  if (!payload || typeof payload !== "object") {
+    throw new AppError(400, "All fields are required");
+  }
+
   const {
     title,
     description,
@@ -135,6 +140,11 @@ const updateEventInDB = async (
   payload: IUpdateEventPayload,
   userId: number,
 ) => {
+
+  if (!payload || typeof payload !== "object") {
+    throw new AppError(400, "At least one field is required for update");
+  }
+
   if (isNaN(Number(id))) {
     throw new AppError(400, "Invalid event ID");
   }
