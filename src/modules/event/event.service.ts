@@ -221,11 +221,47 @@ const updateEventInDB = async (
   return result.rows[0];
 };
 
+const deleteEventFromDB = async (id: string, userId: number) => {
+  if (isNaN(Number(id))) {
+    throw new AppError(400, "Invalid event ID");
+  }
 
+  const existingEventRes = await pool.query(
+    `SELECT * FROM events WHERE id = $1`,
+    [id],
+  );
+
+  if (!existingEventRes.rowCount || existingEventRes.rowCount === 0) {
+    throw new AppError(404, "Event not found");
+  }
+
+  const existingEvent = existingEventRes.rows[0];
+
+  if (existingEvent.organizer_id !== userId) {
+    throw new AppError(403, "You are not authorized to delete this event");
+  }
+
+  const confirmedBookingsRes = await pool.query(
+    `SELECT id FROM bookings WHERE event_id = $1 AND status = 'confirmed' LIMIT 1`,
+    [id],
+  );
+
+  if (confirmedBookingsRes.rowCount && confirmedBookingsRes.rowCount > 0) {
+    throw new AppError(
+      400,
+      "Cannot delete event with active bookings",
+    );
+  }
+
+  await pool.query(`DELETE FROM events WHERE id = $1`, [id]);
+
+  return null;
+};
 
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventFromDB,
-  updateEventInDB
+  updateEventInDB,
+  deleteEventFromDB,
 };
