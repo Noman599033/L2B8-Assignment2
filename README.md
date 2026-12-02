@@ -6,7 +6,7 @@ A modular backend REST API for managing community events, ticket reservations wi
 
 - **Live API URL:** https://l2b8-assignment-2.vercel.app
 - **GitHub Repository:** https://github.com/Noman599033/L2B8-Assignment2
-- **Interview Video:** 
+- **Interview Video:** https://drive.google.com/drive/folders/15ITMhjxYUqeEWEyVNMpIRGiQ6yPpaNnH?usp=sharing
 
 ---
 
